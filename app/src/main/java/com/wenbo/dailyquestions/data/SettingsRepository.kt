@@ -14,7 +14,17 @@ data class AppSettings(
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 21,
     val reminderMinute: Int = 0,
-)
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+) {
+    /** 实际是否使用深色：跟随系统时由外部传入的系统状态决定。 */
+    fun useDark(systemInDark: Boolean): Boolean = when (themeMode) {
+        ThemeMode.SYSTEM -> systemInDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+}
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 private val android.content.Context.dataStore: DataStore<Preferences> by
     preferencesDataStore(name = "settings")
@@ -30,6 +40,7 @@ class SettingsRepository(private val context: android.content.Context) {
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         val QUESTIONS_SEEDED = booleanPreferencesKey("questions_seeded")
+        val THEME_MODE = androidx.datastore.preferences.core.stringPreferencesKey("theme_mode")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -37,7 +48,14 @@ class SettingsRepository(private val context: android.content.Context) {
             reminderEnabled = prefs[Keys.REMINDER_ENABLED] ?: false,
             reminderHour = (prefs[Keys.REMINDER_HOUR] ?: 21).coerceIn(0, 23),
             reminderMinute = (prefs[Keys.REMINDER_MINUTE] ?: 0).coerceIn(0, 59),
+            themeMode = prefs[Keys.THEME_MODE]
+                ?.let { stored -> ThemeMode.entries.firstOrNull { it.name == stored } }
+                ?: ThemeMode.SYSTEM,
         )
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setReminder(enabled: Boolean, hour: Int, minute: Int) {

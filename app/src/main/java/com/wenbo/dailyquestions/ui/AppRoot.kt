@@ -260,6 +260,7 @@ fun AppRoot(openTodaySignal: Int) {
                         onDeleteQuestion = settingsVm::deleteQuestion,
                         onMove = settingsVm::move,
                         onResetDefaults = settingsVm::resetToDefaults,
+                        onSetThemeMode = settingsVm::setThemeMode,
                         onSetReminder = { enabled ->
                             if (enabled && !ReminderScheduler.canPostNotifications(context)) {
                                 requestReminderPermission()

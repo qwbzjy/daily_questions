@@ -77,6 +77,7 @@ fun SettingsScreen(
     onDeleteQuestion: (String) -> Unit,
     onMove: (List<Question>, Int, Int) -> Unit,
     onResetDefaults: () -> Unit,
+    onSetThemeMode: (com.wenbo.dailyquestions.data.ThemeMode) -> Unit,
     onSetReminder: (Boolean) -> Unit,
     onSetReminderTime: (Int, Int) -> Unit,
     onRequestPermission: (() -> Unit) -> Unit,
@@ -128,6 +129,32 @@ fun SettingsScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                     }
                     Text("设置", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+
+            // ---------- 外观 ----------
+            item {
+                SectionCard(title = "外观", subtitle = "选择深色或浅色，或跟随系统") {
+                    Column {
+                        ThemeOption(
+                            selected = settings.themeMode == com.wenbo.dailyquestions.data.ThemeMode.SYSTEM,
+                            title = "跟随系统",
+                            subtitle = "随手机深色模式自动切换",
+                            onClick = { onSetThemeMode(com.wenbo.dailyquestions.data.ThemeMode.SYSTEM) },
+                        )
+                        ThemeOption(
+                            selected = settings.themeMode == com.wenbo.dailyquestions.data.ThemeMode.LIGHT,
+                            title = "浅色",
+                            subtitle = "始终使用浅色",
+                            onClick = { onSetThemeMode(com.wenbo.dailyquestions.data.ThemeMode.LIGHT) },
+                        )
+                        ThemeOption(
+                            selected = settings.themeMode == com.wenbo.dailyquestions.data.ThemeMode.DARK,
+                            title = "深色",
+                            subtitle = "始终使用深色",
+                            onClick = { onSetThemeMode(com.wenbo.dailyquestions.data.ThemeMode.DARK) },
+                        )
+                    }
                 }
             }
 
@@ -401,6 +428,32 @@ private fun SectionCard(
             }
             Spacer(Modifier.height(10.dp))
             content()
+        }
+    }
+}
+
+@Composable
+private fun ThemeOption(
+    selected: Boolean,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

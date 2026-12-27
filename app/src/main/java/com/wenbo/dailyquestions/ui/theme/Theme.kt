@@ -46,8 +46,7 @@ private val DarkColors = darkColorScheme(
 fun DailyQuestionsTheme(
     darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
     content: @Composable () -> Unit,
-) {
-    MaterialTheme(
+) {    MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = androidx.compose.material3.Typography(),
         content = content,

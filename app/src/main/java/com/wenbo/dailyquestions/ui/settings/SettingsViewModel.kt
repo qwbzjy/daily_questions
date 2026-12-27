@@ -120,6 +120,12 @@ class SettingsViewModel(
         }
     }
 
+    // ---------- 主题 ----------
+
+    fun setThemeMode(mode: com.wenbo.dailyquestions.data.ThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
     // ---------- 导出 ----------
 
     fun suggestedJsonName() = backupManager.suggestedJsonName()
