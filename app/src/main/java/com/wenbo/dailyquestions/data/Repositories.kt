@@ -18,6 +18,9 @@ class QuestionRepository(
 
     fun observeAll(): Flow<List<Question>> = dao.observeAll()
 
+    /** 有问题的日期，用于历史页。 */
+    fun observeQuestionDays(): Flow<List<Long>> = dao.observeQuestionDays()
+
     fun observeByDate(dateEpochDay: Long): Flow<List<Question>> = dao.observeByDate(dateEpochDay)
 
     suspend fun getAll(): List<Question> = dao.getAll()

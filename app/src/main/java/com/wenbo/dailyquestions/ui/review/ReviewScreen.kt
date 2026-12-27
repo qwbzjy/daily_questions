@@ -53,7 +53,6 @@ private val shortDateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd EEE", L
 @Composable
 fun ReviewScreen(
     state: EditorState,
-    history: List<DailyReview>,
     onTextChanged: (String) -> Unit,
     onOpenHistory: () -> Unit,
     onSwitchToNewDay: () -> Unit,
@@ -239,79 +238,6 @@ private fun NewDayNotice(newDate: LocalDate, onSwitch: () -> Unit, onDismiss: ()
                 OutlinedButton(onClick = onSwitch) { Text("写今天的回顾") }
                 TextButton(onClick = onDismiss) { Text("稍后") }
             }
-        }
-    }
-}
-
-@Composable
-fun HistoryScreen(
-    history: List<DailyReview>,
-    onOpen: (DailyReview) -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("← 返回") }
-                Spacer(Modifier.size(4.dp))
-                Text(
-                    text = "历史回顾",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        if (history.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "还没有回顾记录",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        } else {
-            items(history, key = { it.dateEpochDay }) { review ->
-                HistoryItem(review, onClick = { onOpen(review) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun HistoryItem(review: DailyReview, onClick: () -> Unit) {
-    val date = LocalDate.ofEpochDay(review.dateEpochDay)
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = date.format(shortDateFormatter),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = review.content.trim(),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

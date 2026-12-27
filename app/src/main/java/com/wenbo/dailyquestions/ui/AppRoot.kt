@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
@@ -45,6 +46,8 @@ import java.time.LocalDate
 private const val ROUTE_TODAY = "today"
 private const val ROUTE_REVIEW = "review"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_HISTORY = "history"
+private const val ROUTE_HISTORY_DAY = "history_day/{day}"
 
 @Composable
 fun AppRoot(openTodaySignal: Int) {
@@ -70,6 +73,13 @@ fun AppRoot(openTodaySignal: Int) {
         )
     }
 
+    val historyVm: com.wenbo.dailyquestions.ui.history.HistoryViewModel = viewModel {
+        com.wenbo.dailyquestions.ui.history.HistoryViewModel(
+            container.questionRepository,
+            container.reviewRepository,
+        )
+    }
+
     val questions by todayVm.questions.collectAsStateWithLifecycle()
     val targetDay by todayVm.targetDay.collectAsStateWithLifecycle()
     val reviewState by reviewVm.state.collectAsStateWithLifecycle()
@@ -77,6 +87,7 @@ fun AppRoot(openTodaySignal: Int) {
     val settings by settingsVm.settings.collectAsStateWithLifecycle()
     val settingsQuestions by settingsVm.questions.collectAsStateWithLifecycle()
     val backup by settingsVm.backup.collectAsStateWithLifecycle()
+    val historyDays by historyVm.days.collectAsStateWithLifecycle()
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -143,6 +154,17 @@ fun AppRoot(openTodaySignal: Int) {
                     },
                 )
                 BottomItem(
+                    selected = currentDestination?.hierarchy?.any { it.route == ROUTE_HISTORY } == true,
+                    label = "历史",
+                    icon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                    onClick = {
+                        navController.navigate(ROUTE_HISTORY) {
+                            popUpTo(ROUTE_TODAY) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+                BottomItem(
                     selected = currentDestination?.hierarchy?.any { it.route == ROUTE_SETTINGS } == true,
                     label = "设置",
                     icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
@@ -187,10 +209,12 @@ fun AppRoot(openTodaySignal: Int) {
                 composable(ROUTE_REVIEW) {
                     ReviewScreen(
                         state = reviewState,
-                        history = history,
                         onTextChanged = reviewVm::onTextChanged,
                         onOpenHistory = {
-                            navController.navigate("history")
+                            navController.navigate(ROUTE_HISTORY) {
+                                popUpTo(ROUTE_TODAY) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         },
                         onSwitchToNewDay = reviewVm::switchToNewDay,
                         onDismissNewDay = reviewVm::dismissNewDay,
@@ -199,15 +223,25 @@ fun AppRoot(openTodaySignal: Int) {
                         onConfirmDelete = reviewVm::confirmDelete,
                     )
                 }
-                composable("history") {
-                    com.wenbo.dailyquestions.ui.review.HistoryScreen(
-                        history = history,
-                        onOpen = { review ->
-                            reviewVm.openReview(review.dateEpochDay)
-                            navController.popBackStack()
+                composable(ROUTE_HISTORY) {
+                    com.wenbo.dailyquestions.ui.history.HistoryScreen(
+                        days = historyDays,
+                        onOpenDay = { day ->
+                            navController.navigate("history_day/${day.dateEpochDay}")
                         },
-                        onBack = { navController.popBackStack() },
                     )
+                }
+                composable(ROUTE_HISTORY_DAY) { entry ->
+                    val day = entry.arguments?.getString("day")?.toLongOrNull()
+                    val selected = historyDays.firstOrNull { it.dateEpochDay == day }
+                    if (selected == null) {
+                        LaunchedEffect(day) { navController.popBackStack() }
+                    } else {
+                        com.wenbo.dailyquestions.ui.history.HistoryDayScreen(
+                            day = selected,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
                 }
                 composable(ROUTE_SETTINGS) {
                     SettingsScreen(

@@ -19,6 +19,9 @@ interface QuestionDao {
     @Query("SELECT * FROM questions ORDER BY date_epoch_day ASC, order_index ASC, created_at ASC")
     suspend fun getAll(): List<Question>
 
+    @Query("SELECT DISTINCT date_epoch_day FROM questions ORDER BY date_epoch_day DESC")
+    fun observeQuestionDays(): Flow<List<Long>>
+
     @Query("SELECT * FROM questions WHERE date_epoch_day = :epochDay ORDER BY order_index ASC, created_at ASC")
     suspend fun getByDate(epochDay: Long): List<Question>
 
