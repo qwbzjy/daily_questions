@@ -11,9 +11,9 @@ object SystemDateProvider : DateProvider {
     override fun today(): LocalDate = LocalDate.now()
 }
 
-/** 默认的每日三问：引导明确今天的目标。 */
+/** 默认的每日三问：前一晚用来明确明天要达成的目标。 */
 val DefaultQuestions: List<String> = listOf(
-    "今天最重要的目标是什么？",
+    "明天最重要的目标是什么？",
     "为什么这个目标值得我投入时间？",
-    "今天我能完成的第一步是什么？",
+    "明天我能完成的第一步是什么？",
 )
