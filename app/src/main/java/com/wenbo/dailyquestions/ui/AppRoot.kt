@@ -53,7 +53,7 @@ fun AppRoot(openTodaySignal: Int) {
     val navController = rememberNavController()
 
     val todayVm: TodayViewModel = viewModel {
-        TodayViewModel(container.questionRepository)
+        TodayViewModel(container.questionRepository, SystemDateProvider)
     }
     val reviewVm: ReviewViewModel = viewModel {
         ReviewViewModel(container.reviewRepository, SystemDateProvider)
@@ -66,10 +66,12 @@ fun AppRoot(openTodaySignal: Int) {
             backupManager = container.backupManager,
             reminderScheduler = container.reminderScheduler,
             appContext = context.applicationContext,
+            dateProvider = SystemDateProvider,
         )
     }
 
     val questions by todayVm.questions.collectAsStateWithLifecycle()
+    val targetDay by todayVm.targetDay.collectAsStateWithLifecycle()
     val reviewState by reviewVm.state.collectAsStateWithLifecycle()
     val history by reviewVm.allReviews.collectAsStateWithLifecycle()
     val settings by settingsVm.settings.collectAsStateWithLifecycle()
@@ -93,7 +95,10 @@ fun AppRoot(openTodaySignal: Int) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) reviewVm.onAppForeground()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reviewVm.onAppForeground()
+                todayVm.refreshTargetDay()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
     }
@@ -159,7 +164,8 @@ fun AppRoot(openTodaySignal: Int) {
             ) {
                 composable(ROUTE_TODAY) {
                     TodayScreen(
-                        date = LocalDate.now(),
+                        today = LocalDate.now(),
+                        targetDate = LocalDate.ofEpochDay(targetDay),
                         questions = questions,
                         onOpenReview = {
                             navController.navigate(ROUTE_REVIEW) {
@@ -208,6 +214,7 @@ fun AppRoot(openTodaySignal: Int) {
                         questions = settingsQuestions,
                         settings = settings,
                         backup = backup,
+                        targetDate = LocalDate.now().plusDays(1),
                         remindersPermitted = ReminderScheduler.canPostNotifications(context),
                         onBack = {
                             navController.navigate(ROUTE_TODAY) {

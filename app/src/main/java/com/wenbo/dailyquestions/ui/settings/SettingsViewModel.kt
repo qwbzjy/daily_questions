@@ -13,7 +13,10 @@ import com.wenbo.dailyquestions.data.ReviewRepository
 import com.wenbo.dailyquestions.data.SettingsRepository
 import com.wenbo.dailyquestions.data.db.Question
 import com.wenbo.dailyquestions.reminder.ReminderScheduler
+import com.wenbo.dailyquestions.domain.DateProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +37,7 @@ data class BackupUiState(
     val message: String? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModel(
     private val questionRepository: QuestionRepository,
     private val reviewRepository: ReviewRepository,
@@ -41,9 +45,15 @@ class SettingsViewModel(
     private val backupManager: BackupManager,
     private val reminderScheduler: ReminderScheduler,
     private val appContext: android.content.Context,
+    private val dateProvider: DateProvider = com.wenbo.dailyquestions.domain.SystemDateProvider,
 ) : ViewModel() {
 
-    val questions: StateFlow<List<Question>> = questionRepository.observeAll()
+    /** 设置页管理的是“明天”的问题。 */
+    private val _targetDay = MutableStateFlow(dateProvider.today().plusDays(1).toEpochDay())
+    val targetDay: StateFlow<Long> = _targetDay
+
+    val questions: StateFlow<List<Question>> = _targetDay
+        .flatMapLatest { questionRepository.observeByDate(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val settings: StateFlow<com.wenbo.dailyquestions.data.AppSettings> =
@@ -60,7 +70,7 @@ class SettingsViewModel(
     // ---------- 问题管理 ----------
 
     fun addQuestion(text: String) {
-        viewModelScope.launch { questionRepository.add(text) }
+        viewModelScope.launch { questionRepository.add(_targetDay.value, text) }
     }
 
     fun renameQuestion(id: String, text: String) {
@@ -83,8 +93,8 @@ class SettingsViewModel(
 
     fun resetToDefaults() {
         viewModelScope.launch {
-            questionRepository.resetToDefaults()
-            _backup.update { it.copy(message = "已恢复默认问题") }
+            questionRepository.resetToDefaults(_targetDay.value)
+            _backup.update { it.copy(message = "已恢复明天的默认三问") }
         }
     }
 

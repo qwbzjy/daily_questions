@@ -26,10 +26,13 @@ class AppContainer(context: Context) {
     val backupManager = BackupManager(appContext, database, settingsRepository)
     val reminderScheduler = ReminderScheduler(appContext)
 
-    /** 启动时：创建通知渠道、首次播种默认问题。 */
+    /** 启动时：创建通知渠道、首次为明天准备默认问题。 */
     fun bootstrap() {
         ReminderNotifier.createChannel(appContext)
-        scope.launch { questionRepository.ensureSeeded() }
+        scope.launch {
+            val tomorrow = java.time.LocalDate.now().plusDays(1).toEpochDay()
+            questionRepository.ensureSeeded(tomorrow)
+        }
     }
 }
 

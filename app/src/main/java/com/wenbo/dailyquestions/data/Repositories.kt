@@ -18,36 +18,29 @@ class QuestionRepository(
 
     fun observeAll(): Flow<List<Question>> = dao.observeAll()
 
+    fun observeByDate(dateEpochDay: Long): Flow<List<Question>> = dao.observeByDate(dateEpochDay)
+
     suspend fun getAll(): List<Question> = dao.getAll()
 
-    /** 首次启动写入默认三问；之后用户删光也不会自动复活。 */
-    suspend fun ensureSeeded() {
+    suspend fun getByDate(dateEpochDay: Long): List<Question> = dao.getByDate(dateEpochDay)
+
+    /** 首次启动为“明天”准备默认三问；之后用户删光也不会自动复活。 */
+    suspend fun ensureSeeded(targetDay: Long) {
         if (settings.isQuestionsSeeded()) return
-        val existing = dao.getAll()
-        if (existing.isEmpty()) {
-            val time = now()
-            dao.upsertAll(
-                DefaultQuestions.mapIndexed { index, text ->
-                    Question(
-                        id = UUID.randomUUID().toString(),
-                        text = text,
-                        orderIndex = index,
-                        createdAt = time,
-                        updatedAt = time,
-                    )
-                },
-            )
+        if (dao.countByDate(targetDay) == 0) {
+            dao.upsertAll(defaultQuestionsFor(targetDay))
         }
         settings.markQuestionsSeeded()
     }
 
-    suspend fun add(text: String): Question? {
+    suspend fun add(dateEpochDay: Long, text: String): Question? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
         val time = now()
-        val order = (dao.maxOrderIndex() ?: -1) + 1
+        val order = (dao.maxOrderIndex(dateEpochDay) ?: -1) + 1
         val question = Question(
             id = UUID.randomUUID().toString(),
+            dateEpochDay = dateEpochDay,
             text = trimmed,
             orderIndex = order,
             createdAt = time,
@@ -80,22 +73,25 @@ class QuestionRepository(
         }
     }
 
-    /** 恢复默认三问：替换当前问题列表。 */
-    suspend fun resetToDefaults() {
-        val time = now()
-        dao.deleteAll()
-        dao.upsertAll(
-            DefaultQuestions.mapIndexed { index, text ->
-                Question(
-                    id = UUID.randomUUID().toString(),
-                    text = text,
-                    orderIndex = index,
-                    createdAt = time,
-                    updatedAt = time,
-                )
-            },
-        )
+    /** 恢复默认三问：只替换指定日期的问题，其他日期不受影响。 */
+    suspend fun resetToDefaults(dateEpochDay: Long) {
+        dao.deleteByDate(dateEpochDay)
+        dao.upsertAll(defaultQuestionsFor(dateEpochDay))
         settings.markQuestionsSeeded()
+    }
+
+    private fun defaultQuestionsFor(dateEpochDay: Long): List<Question> {
+        val time = now()
+        return DefaultQuestions.mapIndexed { index, text ->
+            Question(
+                id = UUID.randomUUID().toString(),
+                dateEpochDay = dateEpochDay,
+                text = text,
+                orderIndex = index,
+                createdAt = time,
+                updatedAt = time,
+            )
+        }
     }
 }
 

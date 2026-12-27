@@ -69,6 +69,7 @@ fun SettingsScreen(
     questions: List<Question>,
     settings: AppSettings,
     backup: BackupUiState,
+    targetDate: java.time.LocalDate,
     remindersPermitted: Boolean,
     onBack: () -> Unit,
     onAddQuestion: (String) -> Unit,
@@ -132,7 +133,10 @@ fun SettingsScreen(
 
             // ---------- 每日问题 ----------
             item {
-                SectionCard(title = "每日问题", subtitle = "默认 3 个，可自由增删和排序") {
+                SectionCard(
+                    title = "明天的问题",
+                    subtitle = "为 ${targetDate.format(java.time.format.DateTimeFormatter.ofPattern("M月d日", java.util.Locale.CHINA))} 准备，默认 3 个，可自由增删和排序",
+                ) {
                     questions.forEachIndexed { index, question ->
                         Row(
                             modifier = Modifier
@@ -318,8 +322,8 @@ fun SettingsScreen(
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("恢复默认三问？") },
-            text = { Text("当前的问题列表会被默认的三个问题替换，历史回顾不受影响。") },
+            title = { Text("恢复明天的默认三问？") },
+            text = { Text("明天的问题会被默认的三个问题替换，其他日期的问题和历史回顾不受影响。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmReset = false

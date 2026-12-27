@@ -19,13 +19,24 @@ object MarkdownFormatter {
         appendLine()
         appendLine("导出时间：${exportedAt.format(timeFormatter)}")
         appendLine()
-        appendLine("## 当前问题")
+
+        val questionsByDay = questions
+            .filter { it.text.isNotBlank() }
+            .groupBy { it.dateEpochDay }
+            .toSortedMap()
+
+        appendLine("## 每日问题")
         appendLine()
-        if (questions.isEmpty()) {
+        if (questionsByDay.isEmpty()) {
             appendLine("_暂无问题_")
         } else {
-            questions.forEachIndexed { index, q ->
-                appendLine("${index + 1}. ${q.text}")
+            questionsByDay.forEach { (day, group) ->
+                appendLine("### ${LocalDate.ofEpochDay(day)}")
+                appendLine()
+                group.sortedBy { it.orderIndex }.forEachIndexed { index, q ->
+                    appendLine("${index + 1}. ${q.text}")
+                }
+                appendLine()
             }
         }
         appendLine()

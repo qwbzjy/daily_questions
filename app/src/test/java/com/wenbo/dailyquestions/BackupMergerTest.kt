@@ -52,14 +52,15 @@ class BackupMergerTest {
 
     @Test
     fun `merge questions appends new and updates newer existing`() {
+        val day = 100L
         val local = listOf(
-            Question("a", "旧问题", 0, 1, 10),
-            Question("b", "保留", 1, 1, 10),
+            Question("a", day, "旧问题", 0, 1, 10),
+            Question("b", day, "保留", 1, 1, 10),
         )
         val incoming = listOf(
-            BackupQuestion("a", "更新问题", 0, 1, 20),
-            BackupQuestion("c", "新增问题", 2, 5, 5),
-            BackupQuestion("b", "更旧", 1, 1, 1),
+            BackupQuestion("a", day, "更新问题", 0, 1, 20),
+            BackupQuestion("c", day, "新增问题", 2, 5, 5),
+            BackupQuestion("b", day, "更旧", 1, 1, 1),
         )
         val merged = BackupMerger.mergeQuestions(local, incoming, now = 99)
         assertEquals(3, merged.size)
@@ -70,14 +71,15 @@ class BackupMergerTest {
 
     @Test
     fun `merge questions never duplicates existing ids`() {
+        val day = 100L
         val local = listOf(
-            Question("a", "一", 0, 1, 10),
-            Question("b", "二", 1, 1, 10),
+            Question("a", day, "一", 0, 1, 10),
+            Question("b", day, "二", 1, 1, 10),
         )
         // 备份与本地完全相同（典型场景：导出后原样导回）
         val incoming = listOf(
-            BackupQuestion("a", "一", 0, 1, 10),
-            BackupQuestion("b", "二", 1, 1, 10),
+            BackupQuestion("a", day, "一", 0, 1, 10),
+            BackupQuestion("b", day, "二", 1, 1, 10),
         )
         val merged = BackupMerger.mergeQuestions(local, incoming, now = 99)
         assertEquals(2, merged.size)
@@ -85,8 +87,9 @@ class BackupMergerTest {
 
     @Test
     fun `merge questions matches by text when id missing`() {
-        val local = listOf(Question("local-id", "今天最重要的目标是什么？", 0, 1, 10))
-        val incoming = listOf(BackupQuestion("", "今天最重要的目标是什么？", 0, 1, 20))
+        val day = 100L
+        val local = listOf(Question("local-id", day, "今天最重要的目标是什么？", 0, 1, 10))
+        val incoming = listOf(BackupQuestion("", day, "今天最重要的目标是什么？", 0, 1, 20))
         val merged = BackupMerger.mergeQuestions(local, incoming, now = 99)
         assertEquals(1, merged.size)
         assertEquals("local-id", merged.first().id)
@@ -94,8 +97,40 @@ class BackupMergerTest {
 
     @Test
     fun `merge questions skips blank text`() {
-        val merged = BackupMerger.mergeQuestions(emptyList(), listOf(BackupQuestion("x", "  ", 0, 0, 0)), 1)
+        val merged = BackupMerger.mergeQuestions(emptyList(), listOf(BackupQuestion("x", 1L, "  ", 0, 0, 0)), 1)
         assertTrue(merged.isEmpty())
+    }
+
+    @Test
+    fun `questions from different days do not collide`() {
+        val local = listOf(Question("a", day1, "明天要做什么？", 0, 1, 10))
+        val incoming = listOf(BackupQuestion("a", day2, "明天要做什么？", 0, 1, 10))
+        val merged = BackupMerger.mergeQuestions(local, incoming, now = 99)
+        // 同 id 但不同日期：按 id 合并，仍是一条；保留原有日期
+        assertEquals(1, merged.size)
+        assertEquals(day1, merged.first().dateEpochDay)
+    }
+
+    @Test
+    fun `questions with same text on different days stay separate`() {
+        val local = listOf(Question("a", day1, "同一个问题", 0, 1, 10))
+        val incoming = listOf(BackupQuestion("", day2, "同一个问题", 0, 1, 10))
+        val merged = BackupMerger.mergeQuestions(local, incoming, now = 99)
+        assertEquals(2, merged.size)
+        assertEquals(setOf(day1, day2), merged.map { it.dateEpochDay }.toSet())
+    }
+
+    @Test
+    fun `legacy backup without date falls into fallback day`() {
+        val incoming = listOf(BackupQuestion("x", -1L, "旧备份问题", 0, 1, 5))
+        val merged = BackupMerger.mergeQuestions(emptyList(), incoming, now = 99, fallbackDay = day2)
+        assertEquals(1, merged.size)
+        assertEquals(day2, merged.first().dateEpochDay)
+    }
+
+    private companion object {
+        const val day1 = 20_800L
+        const val day2 = 20_801L
     }
 }
 
@@ -103,15 +138,18 @@ class MarkdownFormatterTest {
 
     @Test
     fun `formats questions and reviews in ascending date order`() {
-        val questions = listOf(Question("a", "今天最重要的目标是什么？", 0, 1, 1))
+        val questions = listOf(
+            Question("a", LocalDate.of(2026, 12, 27).toEpochDay(), "今天最重要的目标是什么？", 0, 1, 1),
+        )
         val reviews = listOf(
             DailyReview(LocalDate.of(2026, 12, 27).toEpochDay(), "今天的收获", 1, 2),
             DailyReview(LocalDate.of(2026, 12, 26).toEpochDay(), "昨天的收获", 1, 2),
         )
         val text = MarkdownFormatter.formatAll(questions, reviews, LocalDateTime.of(2026, 12, 27, 21, 30))
         assertTrue(text.contains("1. 今天最重要的目标是什么？"))
-        assertTrue(text.contains("### 2026-12-26"))
-        assertTrue(text.indexOf("### 2026-12-26") < text.indexOf("### 2026-12-27"))
+        assertTrue(text.contains("## 每日问题"))
+        // 回顾区按日期升序：最后出现的是 12-27
+        assertTrue(text.lastIndexOf("### 2026-12-26") < text.lastIndexOf("### 2026-12-27"))
         assertTrue(text.contains("2026-12-27 21:30"))
     }
 

@@ -11,40 +11,56 @@ enum class ImportMode { MERGE, REPLACE }
  */
 object BackupMerger {
 
+    /**
+     * 合并问题。问题按“所属日期”分组：
+     * - 同一天内：按 id 合并，缺 id 时按文本对齐；
+     * - 新增的日期：整组追加在既有问题之后。
+     * 旧版备份的 [BackupQuestion.dateEpochDay] 为 -1，会归入 [fallbackDay]。
+     */
     fun mergeQuestions(
         local: List<Question>,
         incoming: List<BackupQuestion>,
         now: Long,
+        fallbackDay: Long = now,
     ): List<Question> {
         val result = local.toMutableList()
-        var nextOrder = (local.maxOfOrNull { it.orderIndex } ?: -1) + 1
-        incoming.forEach { candidate ->
-            val text = candidate.text.trim()
-            if (text.isEmpty()) return@forEach
-            var id = candidate.id.ifBlank { java.util.UUID.randomUUID().toString() }
-            var index = result.indexOfFirst { it.id == id }
-            if (index < 0) {
-                // 备份来自早期版本或其它设备时可能缺少 id：尝试按文本对齐到本机问题
-                index = result.indexOfFirst { it.text == text }
-                if (index >= 0) id = result[index].id
-            }
-            if (index < 0) {
-                result.add(
-                    Question(
-                        id = id,
-                        text = text,
-                        orderIndex = nextOrder++,
-                        createdAt = if (candidate.createdAt > 0) candidate.createdAt else now,
-                        updatedAt = candidate.updatedAt.coerceAtLeast(0L),
-                    ),
-                )
-            } else {
-                val existing = result[index]
-                if (candidate.updatedAt > existing.updatedAt) {
-                    result[index] = existing.copy(text = text, updatedAt = candidate.updatedAt)
+        val nextOrderByDay = local
+            .groupBy { it.dateEpochDay }
+            .mapValues { (_, list) -> (list.maxOfOrNull { it.orderIndex } ?: -1) + 1 }
+            .toMutableMap()
+
+        incoming
+            .filter { it.text.isNotBlank() }
+            .sortedWith(compareBy({ it.dateEpochDay }, { it.orderIndex }))
+            .forEach { candidate ->
+                val text = candidate.text.trim()
+                val day = if (candidate.dateEpochDay >= 0) candidate.dateEpochDay else fallbackDay
+                var id = candidate.id.ifBlank { java.util.UUID.randomUUID().toString() }
+                var index = result.indexOfFirst { it.id == id }
+                if (index < 0) {
+                    // 缺少 id 或来自其它设备时，尝试在同一天内按文本对齐
+                    index = result.indexOfFirst { it.dateEpochDay == day && it.text == text }
+                    if (index >= 0) id = result[index].id
+                }
+                if (index < 0) {
+                    result.add(
+                        Question(
+                            id = id,
+                            dateEpochDay = day,
+                            text = text,
+                            orderIndex = nextOrderByDay.getOrDefault(day, 0),
+                            createdAt = if (candidate.createdAt > 0) candidate.createdAt else now,
+                            updatedAt = candidate.updatedAt.coerceAtLeast(0L),
+                        ),
+                    )
+                    nextOrderByDay[day] = nextOrderByDay.getOrDefault(day, 0) + 1
+                } else {
+                    val existing = result[index]
+                    if (candidate.updatedAt > existing.updatedAt) {
+                        result[index] = existing.copy(text = text, updatedAt = candidate.updatedAt)
+                    }
                 }
             }
-        }
         return result
     }
 
@@ -66,13 +82,15 @@ object BackupMerger {
         }
     }
 
-    fun toQuestion(backup: BackupQuestion, index: Int, now: Long): Question = Question(
-        id = backup.id.ifBlank { java.util.UUID.randomUUID().toString() },
-        text = backup.text.trim(),
-        orderIndex = index,
-        createdAt = if (backup.createdAt > 0) backup.createdAt else now,
-        updatedAt = backup.updatedAt,
-    )
+    fun toQuestion(backup: BackupQuestion, index: Int, now: Long, fallbackDay: Long = now): Question =
+        Question(
+            id = backup.id.ifBlank { java.util.UUID.randomUUID().toString() },
+            dateEpochDay = if (backup.dateEpochDay >= 0) backup.dateEpochDay else fallbackDay,
+            text = backup.text.trim(),
+            orderIndex = index,
+            createdAt = if (backup.createdAt > 0) backup.createdAt else now,
+            updatedAt = backup.updatedAt,
+        )
 
     fun toReview(backup: BackupReview): DailyReview = DailyReview(
         dateEpochDay = backup.dateEpochDay,

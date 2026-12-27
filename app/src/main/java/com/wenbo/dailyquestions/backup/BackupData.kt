@@ -24,6 +24,8 @@ data class BackupFile(
 @Serializable
 data class BackupQuestion(
     val id: String = "",
+    /** 这组问题为哪一天准备（epochDay）。旧版备份没有该字段，导入时按导入当天处理。 */
+    val dateEpochDay: Long = -1L,
     val text: String = "",
     val orderIndex: Int = 0,
     val createdAt: Long = 0L,
@@ -45,7 +47,14 @@ data class BackupSettings(
     val reminderMinute: Int = 0,
 )
 
-fun Question.toBackup() = BackupQuestion(id, text, orderIndex, createdAt, updatedAt)
+fun Question.toBackup() = BackupQuestion(
+    id = id,
+    dateEpochDay = dateEpochDay,
+    text = text,
+    orderIndex = orderIndex,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
 
 fun DailyReview.toBackup() = BackupReview(dateEpochDay, content, createdAt, updatedAt)
 
@@ -64,4 +73,5 @@ data class ImportPreview(
     val reviewCount: Int,
     val reviewDateRange: ClosedRange<Long>?,
     val settings: BackupSettings?,
+    val questionDayCount: Int = 0,
 )

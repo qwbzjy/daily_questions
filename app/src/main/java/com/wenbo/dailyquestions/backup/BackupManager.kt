@@ -88,11 +88,16 @@ class BackupManager(
 
     fun preview(file: BackupFile): ImportPreview {
         val days = file.reviews.filter { it.content.isNotBlank() }.map { it.dateEpochDay }
+        val questionDays = file.questions
+            .filter { it.text.isNotBlank() }
+            .map { if (it.dateEpochDay >= 0) it.dateEpochDay else LocalDate.now().plusDays(1).toEpochDay() }
+            .toSet()
         return ImportPreview(
             questionCount = file.questions.count { it.text.isNotBlank() },
             reviewCount = days.size,
             reviewDateRange = if (days.isEmpty()) null else days.min()..days.max(),
             settings = file.settings,
+            questionDayCount = questionDays.size,
         )
     }
 
@@ -136,22 +141,33 @@ class BackupManager(
             var stats = ImportStats()
 
 
-            // 2. 问题
+            // 2. 问题。旧版备份缺少所属日期，默认归入“明天”
+            val fallbackDay = LocalDate.now().plusDays(1).toEpochDay()
             val validIncoming = file.questions
                 .filter { it.text.isNotBlank() }
-                .sortedBy { it.orderIndex }
+                .sortedWith(compareBy({ it.dateEpochDay }, { it.orderIndex }))
             if (mode == ImportMode.REPLACE) {
                 questionDao.deleteAll()
-                questionDao.upsertAll(validIncoming.mapIndexed { i, q -> BackupMerger.toQuestion(q, i, now) })
+                val orderedPerDay = mutableMapOf<Long, Int>()
+                questionDao.upsertAll(
+                    validIncoming.map { q ->
+                        val day = if (q.dateEpochDay >= 0) q.dateEpochDay else fallbackDay
+                        val position = orderedPerDay.getOrDefault(day, 0)
+                        orderedPerDay[day] = position + 1
+                        BackupMerger.toQuestion(q, position, now, fallbackDay)
+                    },
+                )
                 stats = stats.copy(questionsAdded = validIncoming.size)
             } else {
                 val local = questionDao.getAll()
-                val merged = BackupMerger.mergeQuestions(local, validIncoming, now)
-                val localIds = local.map { it.id }.toSet()
+                val merged = BackupMerger.mergeQuestions(local, validIncoming, now, fallbackDay)
+                val localById = local.associateBy { it.id }
                 questionDao.upsertAll(merged)
                 stats = stats.copy(
-                    questionsAdded = merged.count { it.id !in localIds },
-                    questionsUpdated = merged.count { q -> local.any { it.id == q.id && it.text != q.text } },
+                    questionsAdded = merged.count { it.id !in localById },
+                    questionsUpdated = merged.count { q ->
+                        localById[q.id]?.let { it.text != q.text } == true
+                    },
                 )
             }
 

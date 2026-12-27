@@ -54,10 +54,14 @@ import androidx.compose.ui.unit.dp
 import com.wenbo.dailyquestions.data.db.Question
 import com.wenbo.dailyquestions.ui.components.DateHeader
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private val TARGET_LABEL = DateTimeFormatter.ofPattern("M月d日 EEEE", java.util.Locale.CHINA)
 
 @Composable
 fun TodayScreen(
-    date: LocalDate,
+    today: LocalDate,
+    targetDate: LocalDate,
     questions: List<Question>,
     onOpenReview: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -78,13 +82,10 @@ fun TodayScreen(
         ) {
             item {
                 DateHeader(
-                    date = date,
-                    title = "今天的目标",
-                    subtitle = if (questions.isEmpty()) {
-                        "还没有问题，添加一个来明确今天的方向。"
-                    } else {
-                        "共 ${questions.size} 个问题，停下来想一想。"
-                    },
+                    date = targetDate,
+                    title = "为明天准备问题",
+                    subtitle = "今天是 ${today.format(TARGET_LABEL)}。",
+
                     trailing = {
                         IconButton(onClick = onOpenSettings) {
                             Icon(
@@ -94,6 +95,16 @@ fun TodayScreen(
                             )
                         }
                     },
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = if (questions.isEmpty()) {
+                        "还没有为明天准备问题，加几个来明确明天的方向。"
+                    } else {
+                        "明天要面对的 ${questions.size} 个问题，今晚先想清楚。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
             }

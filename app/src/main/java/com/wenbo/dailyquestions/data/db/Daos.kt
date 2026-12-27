@@ -10,11 +10,20 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface QuestionDao {
 
-    @Query("SELECT * FROM questions ORDER BY order_index ASC, created_at ASC")
+    @Query("SELECT * FROM questions ORDER BY date_epoch_day ASC, order_index ASC, created_at ASC")
     fun observeAll(): Flow<List<Question>>
 
-    @Query("SELECT * FROM questions ORDER BY order_index ASC, created_at ASC")
+    @Query("SELECT * FROM questions WHERE date_epoch_day = :epochDay ORDER BY order_index ASC, created_at ASC")
+    fun observeByDate(epochDay: Long): Flow<List<Question>>
+
+    @Query("SELECT * FROM questions ORDER BY date_epoch_day ASC, order_index ASC, created_at ASC")
     suspend fun getAll(): List<Question>
+
+    @Query("SELECT * FROM questions WHERE date_epoch_day = :epochDay ORDER BY order_index ASC, created_at ASC")
+    suspend fun getByDate(epochDay: Long): List<Question>
+
+    @Query("SELECT COUNT(*) FROM questions WHERE date_epoch_day = :epochDay")
+    suspend fun countByDate(epochDay: Long): Int
 
     @Query("SELECT * FROM questions WHERE id = :id")
     suspend fun getById(id: String): Question?
@@ -34,8 +43,11 @@ interface QuestionDao {
     @Query("DELETE FROM questions")
     suspend fun deleteAll()
 
-    @Query("SELECT MAX(order_index) FROM questions")
-    suspend fun maxOrderIndex(): Int?
+    @Query("SELECT MAX(order_index) FROM questions WHERE date_epoch_day = :epochDay")
+    suspend fun maxOrderIndex(epochDay: Long): Int?
+
+    @Query("DELETE FROM questions WHERE date_epoch_day = :epochDay")
+    suspend fun deleteByDate(epochDay: Long)
 }
 
 @Dao
